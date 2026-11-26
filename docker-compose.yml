@@ -1,0 +1,16 @@
+services:
+  fatura-takip:
+    build: .
+    container_name: fatura-takip
+    restart: unless-stopped
+    ports:
+      - "3010:3010"
+    environment:
+      # Giriş şifresi. Kurulumda kendi şifrenizi yazın.
+      - APP_SIFRE=${APP_SIFRE}
+    volumes:
+      # Faturalar ve PDF'ler burada kalıcı olarak saklanır
+      - fatura-veri:/app/data
+
+volumes:
+  fatura-veri:

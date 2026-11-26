@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fatura Takip</title>
+<style>
+  :root{
+    --bg:#0a1430; --panel:rgba(255,255,255,0.05); --line:rgba(255,255,255,0.12);
+    --gold:#d4af37; --neon:#3ab8ff; --text:#e8edf7; --muted:#8b97b5;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI",system-ui,sans-serif;background:radial-gradient(circle at 20% 0%,#152a5c 0%,var(--bg) 55%);color:var(--text);min-height:100vh;padding:32px 16px}
+  .wrap{max-width:760px;margin:0 auto}
+  h1{font-size:26px;font-weight:600;letter-spacing:.5px}
+  h1 span{color:var(--gold)}
+  .sub{color:var(--muted);font-size:14px;margin:6px 0 24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;backdrop-filter:blur(10px);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+  .card h2{font-size:16px;color:var(--gold);margin-bottom:18px;font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .full{grid-column:1/-1}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  input,select,textarea{width:100%;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;padding:11px 12px;color:var(--text);font-size:15px;font-family:inherit;outline:none;transition:border .2s,box-shadow .2s}
+  input:focus,select:focus,textarea:focus{border-color:var(--neon);box-shadow:0 0 0 3px rgba(58,184,255,.18)}
+  textarea{resize:vertical;min-height:80px}
+  input[type=date]{color-scheme:dark}
+  .hint{font-size:11px;color:var(--muted);margin-top:4px}
+  .actions{display:flex;gap:12px;justify-content:flex-end;margin-top:22px}
+  button{border:none;border-radius:10px;padding:12px 22px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}
+  .btn-main{background:linear-gradient(135deg,var(--gold),#b8912a);color:#0a1430}
+  .btn-sec{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .btn-main:hover{filter:brightness(1.1)}
+  .msg{margin-top:14px;font-size:14px;color:#5be3a0;display:none}
+  .err{color:#ff7a7a}
+  table{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px}
+  th{text-align:left;color:var(--muted);font-weight:500;padding:8px;border-bottom:1px solid var(--line)}
+  td{padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.05)}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  th.num{text-align:right}
+  .empty{color:var(--muted);font-size:14px;padding:10px 0}
+  .list{margin-top:20px}
+  .drop{border:1.5px dashed rgba(58,184,255,.45);border-radius:12px;padding:20px;text-align:center;cursor:pointer;margin-bottom:22px;background:rgba(58,184,255,.04);transition:.2s;font-size:14px}
+  .drop:hover,.drop.over{background:rgba(58,184,255,.12);border-color:var(--neon)}
+  .drop-ic{font-size:26px;margin-bottom:6px}
+  .drop.ok{border-color:#5be3a0;background:rgba(91,227,160,.08)}
+  .wrap{max-width:1000px}
+  .cikis{float:right;font-size:13px;font-weight:500;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;margin-top:4px}
+  .cikis:hover{color:var(--text);border-color:var(--neon)}
+  #s-giris{max-width:760px;margin:0 auto}
+  .tabs{display:flex;gap:8px;margin:18px 0 22px;border-bottom:1px solid var(--line)}
+  .tab{background:none;border-radius:10px 10px 0 0;color:var(--muted);padding:10px 18px;border-bottom:2px solid transparent}
+  .tab.active{color:var(--text);border-bottom-color:var(--gold)}
+  .rozet{background:rgba(58,184,255,.2);color:var(--neon);font-size:12px;padding:2px 8px;border-radius:20px;margin-left:4px}
+  .filtre{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.6fr;gap:12px}
+  .filtre-alt{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+  .kucuk{padding:8px 14px;font-size:13px}
+  .ozet{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+  .kutu{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .kutu.altin{border-color:rgba(212,175,55,.5)}
+  .k-et{font-size:12px;color:var(--muted)}
+  .k-de{font-size:20px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
+  .kutu.altin .k-de{color:var(--gold)}
+  .islem{white-space:nowrap;text-align:right}
+  .ib{background:none;border:1px solid var(--line);color:var(--text);padding:5px 9px;font-size:13px;border-radius:8px;margin-left:4px}
+  .ib:hover{border-color:var(--neon)}
+  .ib.sil-onay{background:#c0392b;border-color:#c0392b;color:#fff}
+  tr:hover td{background:rgba(255,255,255,.03)}
+  @media(max-width:760px){.filtre,.ozet{grid-template-columns:1fr 1fr}}
+  .ham{margin:-10px 0 20px;font-size:13px;color:var(--muted)}
+  .ham summary{cursor:pointer;margin-bottom:8px}
+  .ham textarea{min-height:180px;font-family:monospace;font-size:12px}
+  .kopyala{margin-top:8px;padding:8px 14px;font-size:13px}
+  .filled{border-color:#5be3a0 !important}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fatura <span>Takip</span><a href="cikis" id="cikis" class="cikis" style="display:none">Çıkış</a></h1>
+  <div class="tabs">
+    <button type="button" class="tab active" data-s="giris">＋ Yeni Fatura</button>
+    <button type="button" class="tab" data-s="liste">☰ Fatura Listesi <span class="rozet" id="rozet">0</span></button>
+  </div>
+
+  <section id="s-giris">
+  <div class="card">
+    <h2 id="formBaslik">Fatura Bilgileri</h2>
+    <div id="drop" class="drop">
+      <input type="file" id="pdf" accept="application/pdf" hidden>
+      <div class="drop-ic">📄</div>
+      <div><b>E-fatura PDF'ini buraya sürükleyin</b> ya da <u>tıklayıp seçin</u></div>
+      <div class="hint" id="dropInfo">Alanlar PDF'ten otomatik doldurulur, kaydetmeden önce kontrol edin</div>
+    </div>
+    <details id="hamKutu" class="ham" style="display:none">
+      <summary>PDF'ten okunan metni göster (test için)</summary>
+      <textarea id="hamMetin" readonly></textarea>
+      <button type="button" class="btn-sec kopyala" onclick="navigator.clipboard.writeText(document.getElementById('hamMetin').value);this.textContent='Kopyalandı ✓'">Metni kopyala</button>
+    </details>
+    <form id="form" class="grid" autocomplete="off">
+      <div>
+        <label>Fatura Numarası</label>
+        <input type="text" id="no" placeholder="Örn: HRB2026000123" required>
+      </div>
+      <div>
+        <label>Fatura Tarihi</label>
+        <input type="date" id="tarih" required>
+      </div>
+      <div class="full">
+        <label>Müşteri</label>
+        <input type="text" id="musteri" list="musteriler" placeholder="Müşteri adı" required>
+        <datalist id="musteriler"></datalist>
+        <div class="hint">Daha önce girilen müşteriler otomatik önerilir</div>
+      </div>
+      <div>
+        <label>KDV Hariç Tutar (₺)</label>
+        <input type="text" id="haric" inputmode="decimal" placeholder="0,00" required>
+      </div>
+      <div>
+        <label>KDV Oranı</label>
+        <select id="oran">
+          <option value="20" selected>%20</option>
+          <option value="10">%10</option>
+          <option value="1">%1</option>
+          <option value="0">%0</option>
+        </select>
+      </div>
+      <div class="full">
+        <label>KDV Dahil Tutar (₺)</label>
+        <input type="text" id="dahil" inputmode="decimal" placeholder="0,00" required>
+        <div class="hint">KDV hariç tutardan otomatik hesaplanır, isterseniz elle değiştirebilirsiniz</div>
+      </div>
+      <div class="full">
+        <label>Fatura Açıklaması</label>
+        <textarea id="aciklama" placeholder="Örn: Kasım ayı promosyon desteği"></textarea>
+      </div>
+    </form>
+    <div class="actions">
+      <button class="btn-sec" type="button" id="iptal" style="display:none">Vazgeç</button>
+      <button class="btn-sec" type="button" id="temizle">Temizle</button>
+      <button class="btn-main" type="button" id="kaydet">Kaydet</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+  </section>
+
+  <section id="s-liste" style="display:none">
+    <div class="card">
+      <div class="filtre">
+        <div><label>Müşteri</label><select id="fMusteri"><option value="">Tümü</option></select></div>
+        <div><label>Başlangıç</label><input type="date" id="fBas"></div>
+        <div><label>Bitiş</label><input type="date" id="fBit"></div>
+        <div class="genis"><label>Ara</label><input type="text" id="fAra" placeholder="Fatura no veya açıklama"></div>
+      </div>
+      <div class="filtre-alt">
+        <button type="button" class="btn-sec kucuk" id="fTemizle">Filtreyi temizle</button>
+        <button type="button" class="btn-sec kucuk" id="excel">⬇ Excel'e aktar</button>
+      </div>
+    </div>
+
+    <div class="ozet">
+      <div class="kutu"><div class="k-et">Fatura Adedi</div><div class="k-de" id="tAdet">0</div></div>
+      <div class="kutu"><div class="k-et">KDV Hariç Toplam</div><div class="k-de" id="tHaric">0,00 ₺</div></div>
+      <div class="kutu"><div class="k-et">KDV Toplam</div><div class="k-de" id="tKdv">0,00 ₺</div></div>
+      <div class="kutu altin"><div class="k-et">KDV Dahil Toplam</div><div class="k-de" id="tDahil">0,00 ₺</div></div>
+    </div>
+
+    <div class="card">
+      <div id="liste"><div class="empty">Henüz fatura girilmedi.</div></div>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  let faturalar = [];
+  const esc = t => String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  /* ---------- Kalıcı kayıt ----------
+     Sunucuda (VPS) çalışırken: data/faturalar.json dosyasına kaydeder.
+     Sunucu yoksa (ön izleme): tarayıcı hafızasına kaydeder. */
+  let sunucuVar = false;
+  const YEREL = 'fatura-takip-kayitlar';
+  const yerelOku = () => { try { return JSON.parse(localStorage.getItem(YEREL)) || []; } catch(e){ return []; } };
+  const yerelYaz = l => { try { localStorage.setItem(YEREL, JSON.stringify(l)); } catch(e){} };
+
+  async function yukle(){
+    try{
+      const r = await fetch('api/faturalar');
+      if(r.status===401){ location.href='giris'; return; }
+      if(!r.ok) throw 0;
+      faturalar = await r.json(); sunucuVar = true;
+      if(r.headers.get('X-Giris')==='1') $('cikis').style.display='';
+    }catch(e){ faturalar = yerelOku(); sunucuVar = false; }
+    listele();
+  }
+
+  async function api(yol, yontem, veri){
+    const r = await fetch(yol,{method:yontem,headers:{'Content-Type':'application/json'},body:veri?JSON.stringify(veri):undefined});
+    if(r.status===401){ location.href='giris'; throw new Error('Oturum süresi doldu'); }
+    const d = await r.json();
+    if(!r.ok) throw new Error(d.hata || 'İşlem yapılamadı');
+    return d;
+  }
+
+  async function kaydetKayit(f){
+    if(sunucuVar){ const d = await api('api/faturalar','POST',f); faturalar.push(d); return d.id; }
+    f.id = Date.now().toString(36); f.olusturma = new Date().toISOString(); faturalar.push(f); yerelYaz(faturalar); return f.id;
+  }
+
+  /* ---------- PDF saklama ----------
+     Sunucuda: data/pdf klasörüne. Ön izlemede: tarayıcının dosya deposuna (IndexedDB). */
+  const pdfDB = () => new Promise((ok,hata)=>{
+    const r = indexedDB.open('fatura-takip-pdf',1);
+    r.onupgradeneeded = ()=> r.result.createObjectStore('pdf');
+    r.onsuccess = ()=> ok(r.result); r.onerror = ()=> hata(r.error);
+  });
+  const idb = async (islem, id, veri) => {
+    const db = await pdfDB();
+    return new Promise((ok,hata)=>{
+      const t = db.transaction('pdf', islem==='get'?'readonly':'readwrite').objectStore('pdf');
+      const r = islem==='put' ? t.put(veri,id) : islem==='get' ? t.get(id) : t.delete(id);
+      r.onsuccess = ()=> ok(r.result); r.onerror = ()=> hata(r.error);
+    });
+  };
+
+  async function pdfKaydet(id, dosya){
+    const i = faturalar.findIndex(x=>x.id===id);
+    if(sunucuVar){
+      const r = await fetch('api/faturalar/'+id+'/pdf',{method:'POST',headers:{'Content-Type':'application/pdf','X-Dosya-Adi':encodeURIComponent(dosya.name)},body:dosya});
+      const d = await r.json(); if(!r.ok) throw new Error(d.hata||'PDF yüklenemedi');
+      faturalar[i] = d;
+    }else{
+      await idb('put', id, dosya);
+      faturalar[i] = {...faturalar[i], pdf:true, pdfAd:dosya.name}; yerelYaz(faturalar);
+    }
+  }
+
+  async function pdfAc(id){
+    let url;
+    if(sunucuVar) url = 'api/faturalar/'+id+'/pdf';
+    else{ const b = await idb('get', id); if(!b) return; url = URL.createObjectURL(b); }
+    const a=document.createElement('a'); a.href=url; a.target='_blank'; a.rel='noopener'; a.click();
+  }
+  async function guncelleKayit(id, f){
+    const i = faturalar.findIndex(x=>x.id===id);
+    if(sunucuVar){ faturalar[i] = await api('api/faturalar/'+id,'PUT',f); }
+    else{ faturalar[i] = {...faturalar[i], ...f}; yerelYaz(faturalar); }
+  }
+  async function silKayit(id){
+    if(sunucuVar) await api('api/faturalar/'+id,'DELETE');
+    faturalar = faturalar.filter(x=>x.id!==id);
+    if(!sunucuVar){ yerelYaz(faturalar); try{ await idb('delete', id); }catch(e){} }
+  }
+  const parse = v => parseFloat(String(v).replace(/\./g,'').replace(',','.')) || 0;
+  const fmt = n => n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  $('tarih').valueAsDate = new Date();
+
+  function hesapla(){
+    const h = parse($('haric').value);
+    if(!$('haric').value){ $('dahil').value=''; return; }
+    $('dahil').value = fmt(h * (1 + parse($('oran').value)/100));
+  }
+  $('haric').addEventListener('input', hesapla);
+  $('oran').addEventListener('change', hesapla);
+  $('haric').addEventListener('blur', ()=>{ if($('haric').value) $('haric').value = fmt(parse($('haric').value)); });
+
+  function mesaj(t, hata){
+    const m=$('msg'); m.textContent=t; m.className='msg'+(hata?' err':''); m.style.display='block';
+    setTimeout(()=>m.style.display='none',2500);
+  }
+
+  function temizle(){
+    ['no','musteri','haric','dahil','aciklama'].forEach(k=>$(k).value='');
+    $('oran').value='20'; $('tarih').valueAsDate=new Date();
+  }
+
+  /* ---------- Sekmeler ---------- */
+  function sekme(ad){
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.s===ad));
+    $('s-giris').style.display = ad==='giris'?'':'none';
+    $('s-liste').style.display = ad==='liste'?'':'none';
+  }
+  document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>sekme(t.dataset.s)));
+
+  /* ---------- Liste, filtre, toplamlar ---------- */
+  const trTarih = t => t.split('-').reverse().join('.');
+  const kucukHarf = t => String(t).toLocaleLowerCase('tr-TR');
+
+  function filtreli(){
+    const m=$('fMusteri').value, b=$('fBas').value, s=$('fBit').value, a=kucukHarf($('fAra').value.trim());
+    return faturalar.filter(f=>
+      (!m || f.musteri===m) && (!b || f.tarih>=b) && (!s || f.tarih<=s) &&
+      (!a || kucukHarf(f.no).includes(a) || kucukHarf(f.aciklama||'').includes(a) || kucukHarf(f.musteri).includes(a))
+    ).sort((x,y)=> y.tarih.localeCompare(x.tarih) || (y.olusturma||'').localeCompare(x.olusturma||''));
+  }
+
+  function listele(){
+    // müşteri listeleri
+    const adlar=[...new Set(faturalar.map(f=>f.musteri))].sort((a,b)=>a.localeCompare(b,'tr'));
+    $('musteriler').innerHTML = adlar.map(a=>`<option value="${esc(a)}">`).join('');
+    const secili=$('fMusteri').value;
+    $('fMusteri').innerHTML = '<option value="">Tümü</option>' + adlar.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('');
+    if(adlar.includes(secili)) $('fMusteri').value=secili;
+    $('rozet').textContent = faturalar.length;
+
+    const l = filtreli();
+    const top = l.reduce((t,f)=>({h:t.h+f.haric, d:t.d+f.dahil}),{h:0,d:0});
+    $('tAdet').textContent = l.length;
+    $('tHaric').textContent = fmt(top.h)+' ₺';
+    $('tKdv').textContent = fmt(top.d-top.h)+' ₺';
+    $('tDahil').textContent = fmt(top.d)+' ₺';
+
+    if(!faturalar.length){ $('liste').innerHTML='<div class="empty">Henüz fatura girilmedi.</div>'; return; }
+    if(!l.length){ $('liste').innerHTML='<div class="empty">Filtreye uyan fatura yok.</div>'; return; }
+    const satirlar = l.map(f=>`
+      <tr><td>${esc(f.no)}</td><td>${trTarih(f.tarih)}</td><td>${esc(f.musteri)}</td>
+      <td class="num">${fmt(f.haric)}</td><td class="num">${fmt(f.dahil)}</td><td>${esc(f.aciklama||'-')}</td>
+      <td class="islem">${f.pdf?`<button class="ib" title="PDF'i aç: ${esc(f.pdfAd||'')}" data-p="${f.id}">📄</button>`:''}<button class="ib" title="Düzenle" data-d="${f.id}">✎</button><button class="ib" title="Sil" data-sil="${f.id}">🗑</button></td></tr>`).join('');
+    $('liste').innerHTML = `<table><tr><th>Fatura No</th><th>Tarih</th><th>Müşteri</th><th class="num">KDV Hariç</th><th class="num">KDV Dahil</th><th>Açıklama</th><th></th></tr>${satirlar}</table>`;
+  }
+  ['fMusteri','fBas','fBit'].forEach(k=>$(k).addEventListener('change',listele));
+  $('fAra').addEventListener('input',listele);
+  $('fTemizle').addEventListener('click',()=>{ ['fMusteri','fBas','fBit','fAra'].forEach(k=>$(k).value=''); listele(); });
+
+  /* ---------- Düzenle / Sil ---------- */
+  let duzenlenen = null;
+  $('liste').addEventListener('click', async e=>{
+    const b = e.target.closest('button'); if(!b) return;
+    if(b.dataset.p){ pdfAc(b.dataset.p); return; }
+    if(b.dataset.d){
+      const f = faturalar.find(x=>x.id===b.dataset.d);
+      duzenlenen = f.id;
+      $('no').value=f.no; $('tarih').value=f.tarih; $('musteri').value=f.musteri;
+      $('haric').value=fmt(f.haric); $('dahil').value=fmt(f.dahil); $('aciklama').value=f.aciklama||'';
+      $('oran').value = [...$('oran').options].some(o=>o.value===String(f.oran)) ? String(f.oran) : '20';
+      $('formBaslik').textContent='Faturayı Düzenle'; $('kaydet').textContent='Güncelle'; $('iptal').style.display='';
+      sifirlaDrop();
+      if(f.pdf) $('dropInfo').textContent = `Bu faturaya ekli PDF: ${f.pdfAd||'fatura.pdf'} — değiştirmek için yeni PDF yükleyin`;
+      sekme('giris'); window.scrollTo(0,0);
+    }
+    if(b.dataset.sil){
+      if(!b.classList.contains('sil-onay')){
+        b.classList.add('sil-onay'); b.textContent='Sil?';
+        setTimeout(()=>{ if(b.isConnected){ b.classList.remove('sil-onay'); b.textContent='🗑'; } },3000);
+        return;
+      }
+      try{ await silKayit(b.dataset.sil); listele(); }catch(err){ b.textContent='Hata'; b.title=err.message; }
+    }
+  });
+  function duzenlemeBitir(){
+    duzenlenen=null; $('formBaslik').textContent='Fatura Bilgileri'; $('kaydet').textContent='Kaydet'; $('iptal').style.display='none';
+  }
+  $('iptal').addEventListener('click',()=>{ duzenlemeBitir(); temizle(); sifirlaDrop(); sekme('liste'); });
+
+  /* ---------- Excel'e aktar (.xlsx, ek kütüphane gerektirmez) ---------- */
+  function xlsxOlustur(basliklar, satirlar, genislikler){
+    const x = t => String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'');
+    const sutun = i => { let s=''; i++; while(i){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26); } return s; };
+    // stiller: 0 normal, 1 kalın başlık, 2 sayı #.##0,00, 3 tarih
+    const hucre = (v,r,c,stil) => {
+      const ref = sutun(c)+r;
+      if(typeof v==='number') return `<c r="${ref}" s="${stil||2}"><v>${v}</v></c>`;
+      return `<c r="${ref}" t="inlineStr" s="${stil||0}"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+    };
+    const rows = [`<row r="1">${basliklar.map((b,i)=>hucre(b,1,i,1)).join('')}</row>`]
+      .concat(satirlar.map((s,ri)=>`<row r="${ri+2}">${s.map((v,i)=> v && v.tarih!==undefined ? `<c r="${sutun(i)+(ri+2)}" s="3"><v>${v.tarih}</v></c>` : v && v.genel!==undefined ? `<c r="${sutun(i)+(ri+2)}"><v>${v.genel}</v></c>` : hucre(v,ri+2,i)).join('')}</row>`));
+    const cols = `<cols>${genislikler.map((g,i)=>`<col min="${i+1}" max="${i+1}" width="${g}" customWidth="1"/>`).join('')}</cols>`;
+    const son = sutun(basliklar.length-1)+(satirlar.length+1);
+    const dosyalar = {
+      '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+      '_rels/.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+      'xl/workbook.xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Faturalar" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+      'xl/styles.xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd.mm.yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0A1430"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+      'xl/worksheets/sheet1.xml':`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${rows.join('')}</sheetData><autoFilter ref="A1:${son}"/></worksheet>`
+    };
+    return zipla(dosyalar);
+  }
+
+  // Sıkıştırmasız ZIP (xlsx dosyası aslında bir zip'tir)
+  function zipla(dosyalar){
+    const enc = new TextEncoder();
+    const crcTablo = Array.from({length:256},(_,n)=>{ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; return c>>>0; });
+    const crc32 = b => { let c=0xFFFFFFFF; for(const x of b) c = crcTablo[(c^x)&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+    const parcalar=[], merkez=[]; let ofset=0;
+    for(const [ad,icerik] of Object.entries(dosyalar)){
+      const adB=enc.encode(ad), veri=enc.encode(icerik), crc=crc32(veri);
+      const yerel=new DataView(new ArrayBuffer(30));
+      yerel.setUint32(0,0x04034b50,true); yerel.setUint16(4,20,true); yerel.setUint16(6,0x0800,true);
+      yerel.setUint32(14,crc,true); yerel.setUint32(18,veri.length,true); yerel.setUint32(22,veri.length,true); yerel.setUint16(26,adB.length,true);
+      parcalar.push(new Uint8Array(yerel.buffer),adB,veri);
+      const m=new DataView(new ArrayBuffer(46));
+      m.setUint32(0,0x02014b50,true); m.setUint16(4,20,true); m.setUint16(6,20,true); m.setUint16(8,0x0800,true);
+      m.setUint32(16,crc,true); m.setUint32(20,veri.length,true); m.setUint32(24,veri.length,true); m.setUint16(28,adB.length,true); m.setUint32(42,ofset,true);
+      merkez.push(new Uint8Array(m.buffer),adB);
+      ofset += 30+adB.length+veri.length;
+    }
+    const mBoy = merkez.reduce((t,p)=>t+p.length,0);
+    const son=new DataView(new ArrayBuffer(22));
+    son.setUint32(0,0x06054b50,true); son.setUint16(8,Object.keys(dosyalar).length,true); son.setUint16(10,Object.keys(dosyalar).length,true);
+    son.setUint32(12,mBoy,true); son.setUint32(16,ofset,true);
+    return new Blob([...parcalar,...merkez,new Uint8Array(son.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+
+  const excelTarihi = t => { const [y,a,g]=t.split('-').map(Number); return (Date.UTC(y,a-1,g)-Date.UTC(1899,11,30))/86400000; };
+
+  $('excel').addEventListener('click',()=>{
+    const l=filtreli(); if(!l.length) return;
+    const yuvarla = n => Math.round(n*100)/100;
+    const blob = xlsxOlustur(
+      ['Fatura No','Tarih','Müşteri','KDV Hariç','KDV Oranı (%)','KDV Tutarı','KDV Dahil','Açıklama'],
+      l.map(f=>[f.no,{tarih:excelTarihi(f.tarih)},f.musteri,yuvarla(f.haric),{genel:Number(f.oran??0)},yuvarla(f.dahil-f.haric),yuvarla(f.dahil),f.aciklama||'']),
+      [20,12,40,15,13,14,15,45]
+    );
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download='faturalar_'+new Date().toISOString().slice(0,10)+'.xlsx'; a.click();
+  });
+
+  /* ---------- Kaydet ---------- */
+  $('kaydet').addEventListener('click', async ()=>{
+    const f = { no:$('no').value.trim(), tarih:$('tarih').value, musteri:$('musteri').value.trim(),
+      haric:parse($('haric').value), oran:parse($('oran').value), dahil:parse($('dahil').value), aciklama:$('aciklama').value.trim() };
+    if(!f.no || !f.tarih || !f.musteri || !f.haric){ mesaj('Lütfen fatura no, tarih, müşteri ve tutarı doldurun.', true); return; }
+    if(faturalar.some(x=>x.id!==duzenlenen && x.no.toLowerCase()===f.no.toLowerCase())){ mesaj('Bu fatura numarası zaten kayıtlı.', true); return; }
+    let id;
+    try{
+      if(duzenlenen){ await guncelleKayit(duzenlenen, f); id = duzenlenen; }
+      else{ id = await kaydetKayit(f); }
+    }catch(e){ mesaj(e.message, true); return; }
+    if(seciliPdf){
+      try{ await pdfKaydet(id, seciliPdf); }
+      catch(e){ mesaj('Fatura kaydedildi ama PDF eklenemedi: '+e.message, true); duzenlemeBitir(); listele(); temizle(); sifirlaDrop(); return; }
+    }
+    const guncellemeydi = !!duzenlenen;
+    duzenlemeBitir(); listele(); temizle(); sifirlaDrop();
+    mesaj(guncellemeydi ? 'Fatura güncellendi ✓' : 'Fatura kaydedildi ✓');
+    if(guncellemeydi) setTimeout(()=>sekme('liste'),600);
+  });
+  yukle();
+  $('temizle').addEventListener('click', ()=>{ temizle(); sifirlaDrop(); });
+
+  /* ---------- PDF'ten alan okuma ---------- */
+  const drop = $('drop');
+  drop.addEventListener('click', ()=>$('pdf').click());
+  drop.addEventListener('dragover', e=>{e.preventDefault(); drop.classList.add('over');});
+  drop.addEventListener('dragleave', ()=>drop.classList.remove('over'));
+  drop.addEventListener('drop', e=>{e.preventDefault(); drop.classList.remove('over'); if(e.dataTransfer.files[0]) oku(e.dataTransfer.files[0]);});
+  $('pdf').addEventListener('change', e=>{ if(e.target.files[0]) oku(e.target.files[0]); });
+
+  let seciliPdf = null;
+  function sifirlaDrop(){
+    seciliPdf = null;
+    drop.classList.remove('ok');
+    $('dropInfo').textContent='Alanlar PDF\'ten otomatik doldurulur, kaydetmeden önce kontrol edin';
+    document.querySelectorAll('.filled').forEach(el=>el.classList.remove('filled'));
+    $('pdf').value='';
+  }
+
+  async function pdfSatirlari(file){
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+    const satirlar=[];
+    for(let p=1;p<=pdf.numPages;p++){
+      const items=(await (await pdf.getPage(p)).getTextContent()).items.filter(i=>i.str.trim());
+      const gruplar={};
+      items.forEach(i=>{ const y=Math.round(i.transform[5]/3)*3; (gruplar[y]=gruplar[y]||[]).push(i); });
+      Object.keys(gruplar).map(Number).sort((a,b)=>b-a).forEach(y=>{
+        satirlar.push(gruplar[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str.trim()).join(' ').replace(/\s+/g,' '));
+      });
+    }
+    return satirlar;
+  }
+
+  function cozumle(satirlar){
+    const metin = satirlar.join('\n');
+    const tutar = re => { const m=metin.match(re); return m ? parse(m[1]) : null; };
+    const s = {};
+
+    const no = metin.match(/Fatura\s*No\s*:?\s*([A-Z0-9]{3}20\d{2}\d{9})/i) || metin.match(/\b([A-Z0-9]{3}20\d{2}\d{9})\b/);
+    if(no) s.no = no[1];
+
+    const t = metin.match(/Fatura\s*Tarihi\s*:?\s*(\d{2})[.\-\/](\d{2})[.\-\/](\d{4})/i);
+    if(t) s.tarih = `${t[3]}-${t[2]}-${t[1]}`;
+
+    // Büyük harfli Türkçe etiketler (HİZMET, VERGİLER DAHİL) için harfleri sadeleştir
+    const sade = l => l.replace(/İ/g,'I').replace(/ı/g,'i').replace(/Ö/g,'O').replace(/ö/g,'o')
+                       .replace(/Ü/g,'U').replace(/ü/g,'u').replace(/Ş/g,'S').replace(/ş/g,'s').replace(/Ğ/g,'G').replace(/ğ/g,'g');
+    const sl = satirlar.map(sade);
+    const SAYI = /(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/;
+    // Etiketi bul; tutar aynı satırda yoksa sonraki satırlara bak
+    const etiketTutar = re => {
+      for(let i=0;i<sl.length;i++){
+        const m = sl[i].match(re); if(!m) continue;
+        const kalan = sl[i].slice(m.index + m[0].length).match(SAYI);
+        if(kalan) return parse(kalan[1]);
+        for(let j=i+1;j<Math.min(i+4,sl.length);j++){ const n=sl[j].match(SAYI); if(n) return parse(n[1]); }
+      }
+      return null;
+    };
+    s.haric = etiketTutar(/Mal\s*Hizmet\s*Toplam\s*Tutar/i)
+           ?? etiketTutar(/Indirim\s*Sonrasi\s*Toplam/i)
+           ?? etiketTutar(/KDV\s*siz\s*Toplam/i)
+           ?? etiketTutar(/Ara\s*Toplam/i)
+           ?? etiketTutar(/KDV\s*Matrah/i);
+    s.dahil = etiketTutar(/Vergiler\s*Dahil\s*Toplam\s*Tutar/i)
+           ?? etiketTutar(/Odenecek\s*Tutar/i)
+           ?? etiketTutar(/Fatura\s*Toplam/i)
+           ?? etiketTutar(/Genel\s*Toplam/i);    const oran = metin.match(/KDV\s*\(?\s*%\s*(\d{1,2})/i) || metin.match(/KDV\s*Oran[ıi]?\s*:?\s*%?\s*(\d{1,2})/i);
+    if(oran) s.oran = oran[1];
+
+    // Faturayı kesen firma (müşteri): "SAYIN" bloğundan önceki, şirket ünvanı içeren ilk satır
+    const sayin = satirlar.findIndex(l=>/^SAYIN\b/i.test(l));
+    const ust = sayin>0 ? satirlar.slice(0,sayin) : satirlar.slice(0,8);
+    const unvan = ust.find(l=>/(A\.?\s?Ş\.?|LTD|ŞT[İI]|ANON[İI]M|L[İI]M[İI]TED|T[İI]C\.|SAN\.)/i.test(l)) || ust[0];
+    if(unvan) s.musteri = unvan.replace(/\s*(e-?FATURA|e-?ARŞ[İI]V).*$/i,'').trim();
+
+    // Açıklama: mal/hizmet tablosundaki ilk kalem
+    const baslik = sl.findIndex(l=>/(Mal\s*Hizmet|Aciklama|Urun)/i.test(l) && /Miktar/i.test(l));
+    if(baslik>=0){
+      for(let k=baslik+1;k<Math.min(baslik+5,satirlar.length);k++){
+        // baştaki sıra no ve ürün kodu/barkod gibi sadece rakamdan oluşan parçaları at
+        const a = satirlar[k].replace(/^(\d+\s+)+/,'').replace(/^[\d\-]{4,}\s*/,'')
+                     .replace(/\s+[\d.,]+\s*(Adet|ADET|KG|Kg|Ad|AD|Paket|Koli)?\b.*$/,'').trim();
+        if(/[A-Za-zÇĞİÖŞÜçğıöşü]{3,}/.test(a)){ s.aciklama = a; break; }
+      }
+    }
+    return s;
+  }
+
+  async function oku(file){
+    if(file.type!=='application/pdf' && !/\.pdf$/i.test(file.name)){ mesaj('Lütfen PDF dosyası yükleyin.', true); return; }
+    seciliPdf = file;
+    $('dropInfo').textContent='Okunuyor…';
+    try{
+      if(typeof pdfjsLib==='undefined') throw new Error('PDF okuyucu yüklenemedi');
+      const satirlar = await pdfSatirlari(file);
+      $('hamMetin').value = satirlar.join('\n');
+      $('hamKutu').style.display='block';
+      const s = cozumle(satirlar);
+      document.querySelectorAll('.filled').forEach(el=>el.classList.remove('filled'));
+      const yaz=(id,v)=>{ if(v!=null && v!==''){ $(id).value=v; $(id).classList.add('filled'); return 1;} return 0; };
+      let n=0;
+      n+=yaz('no',s.no); n+=yaz('tarih',s.tarih); n+=yaz('musteri',s.musteri);
+      if(s.oran && [...$('oran').options].some(o=>o.value===s.oran)) n+=yaz('oran',s.oran);
+      n+=yaz('haric', s.haric!=null?fmt(s.haric):null);
+      n+=yaz('dahil', s.dahil!=null?fmt(s.dahil):(s.haric!=null?(hesapla(),$('dahil').value):null));
+      n+=yaz('aciklama',s.aciklama);
+      drop.classList.add('ok');
+      $('dropInfo').textContent = `${file.name} — ${n} alan dolduruldu (yeşil çerçeveli). Lütfen kontrol edin.`;
+    }catch(err){
+      $('dropInfo').textContent='PDF okunamadı: '+err.message;
+    }
+  }
+</script>
+</body>
+</html>
