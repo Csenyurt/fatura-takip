@@ -1,16 +1,22 @@
 services:
   fatura-takip:
     build: .
+    pull_policy: build
     container_name: fatura-takip
     restart: unless-stopped
-    ports:
-      - "3010:3010"
     environment:
-      # Giriş şifresi. Kurulumda kendi şifrenizi yazın.
+      - PORT=3010
+      # Giriş şifresi Hostinger'daki "Ortam" bölümünden verilir
       - APP_SIFRE=${APP_SIFRE}
     volumes:
       # Faturalar ve PDF'ler burada kalıcı olarak saklanır
       - fatura-veri:/app/data
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fatura-takip.rule=Host(`fatura.cengizhansenyurt.cloud`)
+      - traefik.http.routers.fatura-takip.entrypoints=websecure
+      - traefik.http.routers.fatura-takip.tls.certresolver=letsencrypt
+      - traefik.http.services.fatura-takip.loadbalancer.server.port=3010
 
 volumes:
   fatura-veri:
