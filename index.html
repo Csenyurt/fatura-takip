@@ -46,7 +46,7 @@
   .wrap{max-width:1000px}
   .cikis{float:right;font-size:13px;font-weight:500;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;margin-top:4px}
   .cikis:hover{color:var(--text);border-color:var(--neon)}
-  #s-giris{max-width:760px;margin:0 auto}
+  #s-giris > .card:first-child{max-width:760px;margin:0 auto}
   .tabs{display:flex;gap:8px;margin:18px 0 22px;border-bottom:1px solid var(--line)}
   .tab{background:none;border-radius:10px 10px 0 0;color:var(--muted);padding:10px 18px;border-bottom:2px solid transparent}
   .tab.active{color:var(--text);border-bottom-color:var(--gold)}
@@ -66,6 +66,14 @@
   .ib.sil-onay{background:#c0392b;border-color:#c0392b;color:#fff}
   tr:hover td{background:rgba(255,255,255,.03)}
   @media(max-width:760px){.filtre,.ozet{grid-template-columns:1fr 1fr}}
+  .sablon-satir{text-align:right;margin:-14px 0 18px;font-size:13px}
+  .sablon-satir a{color:var(--neon);text-decoration:none}
+  .sablon-satir a:hover{text-decoration:underline}
+  .toplu{margin-top:18px}
+  .toplu-tablo{max-height:420px;overflow:auto;margin-top:12px}
+  .toplu-tablo td{font-size:13px}
+  .toplu-tablo td:nth-child(2){white-space:nowrap}
+  .durum-ok{color:#5be3a0}.durum-uyari{color:#f5c451}.durum-hata{color:#ff7a7a}
   .ham{margin:-10px 0 20px;font-size:13px;color:var(--muted)}
   .ham summary{cursor:pointer;margin-bottom:8px}
   .ham textarea{min-height:180px;font-family:monospace;font-size:12px}
@@ -86,11 +94,12 @@
   <div class="card">
     <h2 id="formBaslik">Fatura Bilgileri</h2>
     <div id="drop" class="drop">
-      <input type="file" id="pdf" accept="application/pdf" hidden>
-      <div class="drop-ic">📄</div>
-      <div><b>E-fatura PDF'ini buraya sürükleyin</b> ya da <u>tıklayıp seçin</u></div>
-      <div class="hint" id="dropInfo">Alanlar PDF'ten otomatik doldurulur, kaydetmeden önce kontrol edin</div>
+      <input type="file" id="pdf" accept="application/pdf,.pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <div class="drop-ic">📄 📊</div>
+      <div><b>E-fatura PDF'ini veya Excel dosyasını buraya sürükleyin</b> ya da <u>tıklayıp seçin</u></div>
+      <div class="hint" id="dropInfo">Alanlar dosyadan otomatik doldurulur, kaydetmeden önce kontrol edin</div>
     </div>
+    <div class="sablon-satir"><a href="#" id="sablonIndir">⬇ Boş Excel şablonunu indir</a></div>
     <details id="hamKutu" class="ham" style="display:none">
       <summary>PDF'ten okunan metni göster (test için)</summary>
       <textarea id="hamMetin" readonly></textarea>
@@ -140,6 +149,17 @@
       <button class="btn-main" type="button" id="kaydet">Kaydet</button>
     </div>
     <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card toplu" id="topluKart" style="display:none">
+    <h2>Excel'den Toplu Aktarım</h2>
+    <div class="hint" id="topluBilgi"></div>
+    <div class="toplu-tablo" id="topluTablo"></div>
+    <div class="actions">
+      <button class="btn-sec" type="button" id="topluVazgec">Vazgeç</button>
+      <button class="btn-main" type="button" id="topluKaydet">Kaydet</button>
+    </div>
+    <div class="msg" id="topluMsg"></div>
   </div>
   </section>
 
@@ -453,7 +473,7 @@
   function sifirlaDrop(){
     seciliPdf = null;
     drop.classList.remove('ok');
-    $('dropInfo').textContent='Alanlar PDF\'ten otomatik doldurulur, kaydetmeden önce kontrol edin';
+    $('dropInfo').textContent='Alanlar dosyadan otomatik doldurulur, kaydetmeden önce kontrol edin';
     document.querySelectorAll('.filled').forEach(el=>el.classList.remove('filled'));
     $('pdf').value='';
   }
@@ -529,8 +549,26 @@
     return s;
   }
 
+  function formDoldur(s){
+    document.querySelectorAll('.filled').forEach(el=>el.classList.remove('filled'));
+    const yaz=(id,v)=>{ if(v!=null && v!==''){ $(id).value=v; $(id).classList.add('filled'); return 1;} return 0; };
+    let n=0;
+    n+=yaz('no',s.no); n+=yaz('tarih',s.tarih); n+=yaz('musteri',s.musteri);
+    if(s.oran!=null && s.oran!==''){
+      const o=String(Number(s.oran));
+      if(![...$('oran').options].some(x=>x.value===o)) $('oran').add(new Option('%'+o,o));
+      n+=yaz('oran',o);
+    }
+    n+=yaz('haric', s.haric!=null?fmt(s.haric):null);
+    n+=yaz('dahil', s.dahil!=null?fmt(s.dahil):(s.haric!=null?(hesapla(),$('dahil').value):null));
+    n+=yaz('aciklama',s.aciklama);
+    return n;
+  }
+
   async function oku(file){
-    if(file.type!=='application/pdf' && !/\.pdf$/i.test(file.name)){ mesaj('Lütfen PDF dosyası yükleyin.', true); return; }
+    if(/\.xlsx$/i.test(file.name)){ return excelOku(file); }
+    if(/\.(xls|csv)$/i.test(file.name)){ mesaj('Lütfen Excel dosyasını .xlsx olarak kaydedip yükleyin.', true); return; }
+    if(file.type!=='application/pdf' && !/\.pdf$/i.test(file.name)){ mesaj('Lütfen PDF veya Excel (.xlsx) dosyası yükleyin.', true); return; }
     seciliPdf = file;
     $('dropInfo').textContent='Okunuyor…';
     try{
@@ -538,21 +576,212 @@
       const satirlar = await pdfSatirlari(file);
       $('hamMetin').value = satirlar.join('\n');
       $('hamKutu').style.display='block';
-      const s = cozumle(satirlar);
-      document.querySelectorAll('.filled').forEach(el=>el.classList.remove('filled'));
-      const yaz=(id,v)=>{ if(v!=null && v!==''){ $(id).value=v; $(id).classList.add('filled'); return 1;} return 0; };
-      let n=0;
-      n+=yaz('no',s.no); n+=yaz('tarih',s.tarih); n+=yaz('musteri',s.musteri);
-      if(s.oran && [...$('oran').options].some(o=>o.value===s.oran)) n+=yaz('oran',s.oran);
-      n+=yaz('haric', s.haric!=null?fmt(s.haric):null);
-      n+=yaz('dahil', s.dahil!=null?fmt(s.dahil):(s.haric!=null?(hesapla(),$('dahil').value):null));
-      n+=yaz('aciklama',s.aciklama);
+      const n = formDoldur(cozumle(satirlar));
       drop.classList.add('ok');
       $('dropInfo').textContent = `${file.name} — ${n} alan dolduruldu (yeşil çerçeveli). Lütfen kontrol edin.`;
     }catch(err){
       $('dropInfo').textContent='PDF okunamadı: '+err.message;
     }
   }
+
+  /* ---------- Excel (.xlsx) okuma — ek kütüphane gerektirmez ---------- */
+  async function zipAc(buf){
+    const d = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+    let e = buf.byteLength - 22;
+    while(e >= 0 && d.getUint32(e,true) !== 0x06054b50) e--;
+    if(e < 0) throw new Error('Dosya geçerli bir Excel (.xlsx) dosyası değil');
+    const adet = d.getUint16(e+10,true); let p = d.getUint32(e+16,true);
+    const dosyalar = {};
+    for(let i=0;i<adet;i++){
+      const yontem=d.getUint16(p+10,true), boy=d.getUint32(p+20,true), adL=d.getUint16(p+28,true),
+            ekL=d.getUint16(p+30,true), yorumL=d.getUint16(p+32,true), ofs=d.getUint32(p+42,true);
+      const ad = dec.decode(u8.subarray(p+46,p+46+adL));
+      dosyalar[ad] = {yontem, boy, ofs};
+      p += 46+adL+ekL+yorumL;
+    }
+    return async ad => {
+      const f = dosyalar[ad]; if(!f) return null;
+      const bas = f.ofs + 30 + d.getUint16(f.ofs+26,true) + d.getUint16(f.ofs+28,true);
+      const veri = u8.subarray(bas, bas+f.boy);
+      if(f.yontem===0) return dec.decode(veri);
+      const ds = new Blob([veri]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(ds).text();
+    };
+  }
+
+  async function excelSatirlari(file){
+    const oku = await zipAc(await file.arrayBuffer());
+    const xml = t => new DOMParser().parseFromString(t,'application/xml');
+    const etiket = (el,ad) => [...el.getElementsByTagNameNS('*',ad)];
+    // ortak metinler
+    const ss = await oku('xl/sharedStrings.xml');
+    const ortak = ss ? etiket(xml(ss),'si').map(si=>etiket(si,'t').map(t=>t.textContent).join('')) : [];
+    // ilk sayfanın dosya yolu
+    let sayfaYolu = 'xl/worksheets/sheet1.xml';
+    try{
+      const wb = xml(await oku('xl/workbook.xml'));
+      const ilk = etiket(wb,'sheet')[0];
+      const rid = ilk.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id') || ilk.getAttribute('r:id');
+      const rels = xml(await oku('xl/_rels/workbook.xml.rels'));
+      const hedef = etiket(rels,'Relationship').find(r=>r.getAttribute('Id')===rid).getAttribute('Target');
+      sayfaYolu = hedef.startsWith('/') ? hedef.slice(1) : 'xl/'+hedef.replace(/^\.\//,'');
+    }catch(e){}
+    const sayfa = await oku(sayfaYolu);
+    if(!sayfa) throw new Error('Excel sayfası okunamadı');
+    const sutunNo = ref => { const h=(ref.match(/^[A-Z]+/)||['A'])[0]; let n=0; for(const c of h) n=n*26+c.charCodeAt(0)-64; return n-1; };
+    return etiket(xml(sayfa),'row').map(r=>{
+      const satir=[]; let sira=0;
+      etiket(r,'c').forEach(c=>{
+        const ref=c.getAttribute('r'); const i = ref ? sutunNo(ref) : sira; sira=i+1;
+        const t=c.getAttribute('t'); const v=etiket(c,'v')[0]?.textContent;
+        let deger;
+        if(t==='s') deger = ortak[Number(v)];
+        else if(t==='inlineStr') deger = etiket(c,'t').map(x=>x.textContent).join('');
+        else if(t==='str' || t==='e') deger = v;
+        else if(t==='b') deger = v==='1';
+        else deger = v!=null && v!=='' ? Number(v) : undefined;
+        satir[i]=deger;
+      });
+      return satir;
+    });
+  }
+
+  const sadeBaslik = t => String(t??'').toLocaleLowerCase('tr-TR')
+    .replace(/ı/g,'i').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ğ/g,'g').replace(/ç/g,'c').replace(/i̇/g,'i')
+    .replace(/[^a-z0-9]/g,'');
+  const BASLIKLAR = {
+    no:['faturano','faturanumarasi','faturanumara','faturaid','belgeno','no'],
+    tarih:['faturatarihi','tarih','belgetarihi','duzenlemetarihi'],
+    musteri:['musteri','musteriadi','musteriunvani','cari','cariadi','firma','unvan','satici'],
+    haric:['kdvharictutar','kdvharic','kdvsiztutar','kdvsiz','kdvsiztoplam','matrah','kdvmatrahi','aratoplam','tutarkdvharic'],
+    oran:['kdvorani','kdvoran','kdvorani','oran','kdvyuzde','kdvyuzdesi'],
+    dahil:['kdvdahiltutar','kdvdahil','toplamtutar','geneltoplam','faturatoplami','odenecektutar','toplam'],
+    aciklama:['faturaaciklamasi','aciklama','aciklamalar','not','urun','hizmet']
+  };
+
+  function excelSayi(v){
+    if(v==null || v==='') return null;
+    if(typeof v==='number') return v;
+    let t = String(v).replace(/[₺%\s]|TL|TRY/gi,'');
+    if(/^-?\d+\.\d{1,2}$/.test(t)) return parseFloat(t);          // 8332.50
+    if(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) return parseFloat(t.replace(/,/g,'')); // 8,332.50
+    const n = parse(t); return isNaN(n) ? null : n;                 // 8.332,50
+  }
+  function excelTarih(v){
+    if(v==null || v==='') return null;
+    if(typeof v==='number'){ const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*86400000); return d.toISOString().slice(0,10); }
+    const t=String(v).trim();
+    let m=t.match(/^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/); if(m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+    m=t.match(/^(\d{1,2})[-.\/](\d{1,2})[-.\/](\d{4})/); if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+    return null;
+  }
+
+  function excelKayitlari(satirlar){
+    // başlık satırını bul (ilk 15 satırda, en az 3 başlığı tanınan satır)
+    let bas=-1, harita=null;
+    for(let r=0;r<Math.min(15,satirlar.length);r++){
+      const h={}; (satirlar[r]||[]).forEach((hucre,i)=>{
+        const s=sadeBaslik(hucre); if(!s) return;
+        for(const [alan,adlar] of Object.entries(BASLIKLAR)) if(h[alan]==null && adlar.includes(s)){ h[alan]=i; break; }
+      });
+      if(Object.keys(h).length>=3){ bas=r; harita=h; break; }
+    }
+    if(bas<0) throw new Error('Başlık satırı bulunamadı. Sütun başlıkları: Fatura Numarası, Fatura Tarihi, Müşteri, KDV Hariç Tutar, KDV Oranı, KDV Dahil Tutar, Fatura Açıklaması');
+    const al = (s,alan) => harita[alan]!=null ? s[harita[alan]] : undefined;
+    return satirlar.slice(bas+1).filter(s=>s && s.some(h=>h!==undefined && h!==null && String(h).trim()!=='')).map((s,i)=>{
+      const k = {
+        satirNo: bas+i+2,
+        no: al(s,'no')!=null ? String(al(s,'no')).trim() : '',
+        tarih: excelTarih(al(s,'tarih')),
+        musteri: al(s,'musteri')!=null ? String(al(s,'musteri')).trim() : '',
+        haric: excelSayi(al(s,'haric')),
+        oran: excelSayi(al(s,'oran')),
+        dahil: excelSayi(al(s,'dahil')),
+        aciklama: al(s,'aciklama')!=null ? String(al(s,'aciklama')).trim() : ''
+      };
+      if(k.oran!=null && k.oran>0 && k.oran<1) k.oran = Math.round(k.oran*100);   // 0,20 → 20
+      if(k.oran==null && k.haric && k.dahil) k.oran = Math.round((k.dahil/k.haric-1)*100);
+      if(k.dahil==null && k.haric!=null && k.oran!=null) k.dahil = Math.round(k.haric*(1+k.oran/100)*100)/100;
+      if(k.haric==null && k.dahil!=null && k.oran!=null) k.haric = Math.round(k.dahil/(1+k.oran/100)*100)/100;
+      if(typeof k.no==='string' && /^\d+\.0$/.test(k.no)) k.no = k.no.slice(0,-2);
+      return k;
+    });
+  }
+
+  let topluListe = [];
+  function topluDurum(k){
+    if(!k.no || !k.tarih || !k.musteri || !k.haric) {
+      const eksik=[!k.no&&'fatura no',!k.tarih&&'tarih',!k.musteri&&'müşteri',!k.haric&&'tutar'].filter(Boolean).join(', ');
+      return {tip:'hata', yazi:'Eksik: '+eksik};
+    }
+    if(faturalar.some(x=>x.no.toLowerCase()===k.no.toLowerCase())) return {tip:'uyari', yazi:'Zaten kayıtlı'};
+    if(topluListe.filter(x=>x.no.toLowerCase()===k.no.toLowerCase()).length>1 && topluListe.find(x=>x.no.toLowerCase()===k.no.toLowerCase())!==k)
+      return {tip:'uyari', yazi:'Excel\'de tekrar ediyor'};
+    return {tip:'ok', yazi:'Hazır'};
+  }
+
+  function topluGoster(dosyaAdi){
+    const durumlar = topluListe.map(topluDurum);
+    const hazir = durumlar.filter(d=>d.tip==='ok').length;
+    $('topluBilgi').textContent = `${dosyaAdi} — ${topluListe.length} satır bulundu, ${hazir} tanesi kaydedilmeye hazır.`;
+    $('topluTablo').innerHTML = `<table><tr><th>Satır</th><th>Durum</th><th>Fatura No</th><th>Tarih</th><th>Müşteri</th><th class="num">KDV Hariç</th><th class="num">KDV %</th><th class="num">KDV Dahil</th><th>Açıklama</th></tr>${
+      topluListe.map((k,i)=>`<tr><td>${k.satirNo}</td><td class="durum-${durumlar[i].tip}">${durumlar[i].tip==='ok'?'✓':durumlar[i].tip==='uyari'?'⚠':'✗'} ${esc(durumlar[i].yazi)}</td>
+        <td>${esc(k.no||'-')}</td><td>${k.tarih?trTarih(k.tarih):'-'}</td><td>${esc(k.musteri||'-')}</td>
+        <td class="num">${k.haric!=null?fmt(k.haric):'-'}</td><td class="num">${k.oran??'-'}</td><td class="num">${k.dahil!=null?fmt(k.dahil):'-'}</td><td>${esc(k.aciklama||'-')}</td></tr>`).join('')
+    }</table>`;
+    $('topluKaydet').textContent = `${hazir} faturayı kaydet`;
+    $('topluKaydet').disabled = !hazir;
+    $('topluKaydet').style.opacity = hazir ? 1 : .5;
+    $('topluKart').style.display='';
+    $('topluKart').scrollIntoView({behavior:'smooth', block:'start'});
+  }
+
+  async function excelOku(file){
+    $('dropInfo').textContent='Excel okunuyor…';
+    try{
+      const kayitlar = excelKayitlari(await excelSatirlari(file));
+      if(!kayitlar.length) throw new Error('Excel\'de fatura satırı bulunamadı');
+      if(kayitlar.length===1){
+        const n = formDoldur(kayitlar[0]);
+        drop.classList.add('ok');
+        $('dropInfo').textContent = `${file.name} — ${n} alan dolduruldu (yeşil çerçeveli). Lütfen kontrol edin.`;
+      }else{
+        topluListe = kayitlar;
+        $('dropInfo').textContent = `${file.name} — ${kayitlar.length} fatura bulundu, aşağıdan kontrol edip kaydedin.`;
+        drop.classList.add('ok');
+        topluGoster(file.name);
+      }
+    }catch(err){
+      $('dropInfo').textContent='Excel okunamadı: '+err.message;
+    }
+    $('pdf').value='';
+  }
+
+  $('topluVazgec').addEventListener('click',()=>{ topluListe=[]; $('topluKart').style.display='none'; sifirlaDrop(); });
+  $('topluKaydet').addEventListener('click', async ()=>{
+    const hazirlar = topluListe.filter(k=>topluDurum(k).tip==='ok');
+    if(!hazirlar.length) return;
+    $('topluKaydet').disabled=true; $('topluKaydet').textContent='Kaydediliyor…';
+    let tamam=0; const hatalar=[];
+    for(const k of hazirlar){
+      const f={no:k.no, tarih:k.tarih, musteri:k.musteri, haric:k.haric, oran:k.oran??0, dahil:k.dahil??k.haric, aciklama:k.aciklama};
+      try{ await kaydetKayit(f); tamam++; }catch(e){ hatalar.push(`${k.no}: ${e.message}`); }
+    }
+    listele();
+    topluListe=[]; $('topluKart').style.display='none'; sifirlaDrop();
+    mesaj(`${tamam} fatura kaydedildi ✓` + (hatalar.length?` — ${hatalar.length} tanesi kaydedilemedi`:''), !!hatalar.length);
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+
+  $('sablonIndir').addEventListener('click', e=>{
+    e.preventDefault();
+    const blob = xlsxOlustur(
+      ['Fatura Numarası','Fatura Tarihi','Müşteri','KDV Hariç Tutar','KDV Oranı','KDV Dahil Tutar','Fatura Açıklaması'],
+      [['ABC2026000000001',{tarih:excelTarihi(new Date().toISOString().slice(0,10))},'Örnek Müşteri A.Ş.',1000,{genel:20},1200,'Örnek satır — silip kendi faturalarınızı yazın']],
+      [20,14,40,16,11,16,45]
+    );
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='fatura_sablonu.xlsx'; a.click();
+  });
 </script>
 </body>
 </html>
