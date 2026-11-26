@@ -1,16 +1,6 @@
 services:
   fatura-takip:
-    build:
-      context: .
-      # Her "Kaydet ve dağıt"ta en güncel kod GitHub'dan alınır
-      dockerfile_inline: |
-        FROM node:22-alpine
-        WORKDIR /app
-        ADD https://raw.githubusercontent.com/Csenyurt/fatura-takip/main/server.js ./server.js
-        ADD https://raw.githubusercontent.com/Csenyurt/fatura-takip/main/index.html ./index.html
-        ENV PORT=3010
-        ENV SIFRE_ZORUNLU=1
-        CMD ["node", "server.js"]
+    build: .
     pull_policy: build
     container_name: fatura-takip
     restart: unless-stopped
